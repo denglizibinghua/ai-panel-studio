@@ -5,6 +5,7 @@ import { createLlmOverride } from './llm';
 
 const parsedPort = Number.parseInt(process.env.PORT ?? '8787', 10);
 const port = Number.isNaN(parsedPort) ? 8787 : parsedPort;
+const host = process.env.HOST ?? '127.0.0.1';
 
 const db = getDb();
 migrate(db);
@@ -13,8 +14,8 @@ migrate(db);
 const app = buildApp({ db, llm: createLlmOverride({ db }) });
 
 async function main(): Promise<void> {
-  await app.listen({ port, host: '127.0.0.1' });
-  console.log(`server listening on http://127.0.0.1:${port}`);
+  const address = await app.listen({ port, host });
+  console.log(`server listening on ${address}`);
 }
 
 main().catch((error: unknown) => {
