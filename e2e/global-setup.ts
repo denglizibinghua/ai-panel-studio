@@ -27,7 +27,7 @@ import { chromium } from '@playwright/test';
  * in setup with the reason. `retries` stays 0 in playwright.config.ts.
  */
 const API_ORIGIN = 'http://127.0.0.1:8787';
-const WEB_ORIGIN = 'http://127.0.0.1:5173';
+const WEB_ORIGIN = process.env.PANEL_E2E_BASE_URL ?? 'http://127.0.0.1:5173';
 
 /** Both `webServer` entries already waited up to 120s; this is just slack. */
 const READY_TIMEOUT_MS = 60_000;
@@ -62,8 +62,9 @@ async function waitForHttpOk(url: string, label: string): Promise<void> {
 }
 
 export default async function globalSetup(): Promise<void> {
-  await waitForHttpOk(`${API_ORIGIN}/health`, 'API /health (direct, port 8787)');
-  await waitForHttpOk(`${WEB_ORIGIN}/api/discussions`, 'Vite proxy -> API /api/discussions');
+  const healthOrigin = process.env.PANEL_E2E_BASE_URL ?? API_ORIGIN;
+  await waitForHttpOk(`${healthOrigin}/health`, 'API /health');
+  await waitForHttpOk(`${WEB_ORIGIN}/api/discussions`, 'UI proxy -> API /api/discussions');
 
   const browser = await chromium.launch();
   try {

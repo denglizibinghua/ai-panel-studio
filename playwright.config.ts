@@ -19,7 +19,8 @@ import { defineConfig, devices } from '@playwright/test';
 const API_PORT = 8787;
 const E2E_DB_PATH = path.resolve(process.cwd(), '.e2e/app.db');
 const WEB_PORT = 5173;
-const BASE_URL = `http://127.0.0.1:${WEB_PORT}`;
+const externalBaseUrl = process.env.PANEL_E2E_BASE_URL;
+const BASE_URL = externalBaseUrl ?? `http://127.0.0.1:${WEB_PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -49,7 +50,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: [
+  webServer: externalBaseUrl ? [] : [
     {
       command:
         'pnpm -C server db:seed && pnpm -C server exec tsx src/index.ts',

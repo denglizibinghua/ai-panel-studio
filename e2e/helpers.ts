@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
  */
 
 export const SCREENSHOT_DIR = path.resolve(__dirname, 'screenshots');
-export const API_ORIGIN = 'http://127.0.0.1:8787';
+const API_ORIGIN = process.env.PANEL_E2E_BASE_URL ?? 'http://127.0.0.1:8787';
 
 export function ensureScreenshotDir(): void {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });

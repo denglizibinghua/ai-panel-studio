@@ -1,0 +1,100 @@
+name: Docker Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-release-${{ github.ref }}
+
+jobs:
+  bundle:
+    name: Build and test Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      AI_PANEL_VERSION: ${{ github.ref_name }}
+      COMPOSE_PROJECT_NAME: ai-panel-release-test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build Docker images
+        run: docker compose -f compose.yaml -f compose.build.yaml build
+      - name: Package release ZIP
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: bash scripts/package-docker.sh "$AI_PANEL_VERSION" "$ARCH" "$RUNNER_TEMP/release"
+      - name: Start from the packaged images and check API and page routing
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir "$RUNNER_TEMP/installed"
+          unzip -q "$RUNNER_TEMP/release/ai-panel-studio-$AI_PANEL_VERSION-linux-$ARCH.zip" -d "$RUNNER_TEMP/installed"
+          cd "$RUNNER_TEMP/installed"
+          docker image rm "ai-panel-studio-api:$AI_PANEL_VERSION" "ai-panel-studio-web:$AI_PANEL_VERSION"
+          docker load -i images.tar.gz
+          FAKE_LLM=1 docker compose up -d --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8080/health | jq -e '.db == "ok" and .llm == "missing"'
+          curl -fsS http://127.0.0.1:8080/api/discussions | jq -e 'type == "array"'
+          curl -fsS http://127.0.0.1:8080/ -o "$RUNNER_TEMP/index.html"
+          curl -fsS http://127.0.0.1:8080/discussions/1/theater | cmp "$RUNNER_TEMP/index.html" -
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run existing browser flows against the release
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          docker compose -f "$RUNNER_TEMP/installed/compose.yaml" exec -T api node --import tsx src/db/seed.ts
+          PANEL_E2E_BASE_URL=http://127.0.0.1:8080 pnpm e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docker-${{ matrix.arch }}
+          path: ${{ runner.temp }}/release/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: docker-*
+          path: release
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release
+          sha256sum *.zip > SHA256SUMS.txt
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          下载对应平台的 Docker 安装包。Intel / AMD 选 `linux-amd64`，Apple Silicon / ARM64 选 `linux-arm64`。
+
+          解压后运行 `docker load -i images.tar.gz`，把 `.env.example` 复制为 `.env`。首次试用可设置 `FAKE_LLM=1`，使用真实模型请在 `.env` 填写 `DEEPSEEK_API_KEY` 并设置 `FAKE_LLM=0`。
+
+          运行 `docker compose up -d --wait` 后打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)。安装包内的 `README.md` 有完整步骤。
+          EOF
+          gh release create "$TAG" --verify-tag --draft --title "AI Panel Studio $TAG" --notes-file "$RUNNER_TEMP/release-notes.md" ./*.zip SHA256SUMS.txt
+          gh release edit "$TAG" --draft=false
