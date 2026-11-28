@@ -11,6 +11,10 @@
 
 ## 快速开始
 
+想直接体验，推荐从 [GitHub Releases](https://github.com/denglizibinghua/ai-panel-studio/releases) 下载 Docker 安装包。解压后运行 `docker load -i images.tar.gz`，复制 `.env.example` 为 `.env` 并设置 `FAKE_LLM=1`，再运行 `docker compose up -d --wait`。浏览器打开 `http://127.0.0.1:8080`，点击「发起新讨论」。完整步骤、平台选择、DeepSeek 配置和源码构建见 [Docker 使用指南](docs/DOCKER.md)。
+
+## 本地开发
+
 要求：Node ≥ 22、pnpm 11。
 
 ```powershell
@@ -41,10 +45,11 @@ pnpm -C web dev                      # http://127.0.0.1:5173
 | `DEEPSEEK_API_KEY` | 无 | 唯一凭据。只在 `server/src/llm/config.ts` 读取；缺失时业务接口返回 500 `LLM_NOT_CONFIGURED`，`/health` 仍 200 |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | 请求模型名。落库以响应返回的 `model` 为准（`llm_calls.model`） |
 | `PORT` | `8787` | API 端口 |
+| `HOST` | `127.0.0.1` | API 监听地址，容器内为 `0.0.0.0` |
 | `AI_PANEL_DB` | `server/data/app.db` | SQLite 路径。E2E 指向 `.e2e/app.db`，与演示库隔离 |
-| `FAKE_LLM` | 未设置 | 仅 `=1` 时在入口注入 fake transport（E2E 用）。生产路径返回 `undefined`，500 预检保持有效 |
+| `FAKE_LLM` | 未设置 | `=1` 使用内置模拟模型，可用于 Docker 演示和 E2E |
 
-E2E 额外使用 `FAKE_LLM_DELAY_MS`（默认 20ms）模拟模型耗时。
+`FAKE_LLM_DELAY_MS` 控制每次模拟调用的耗时，Compose 默认为 100ms，本地 E2E 使用 20ms。
 
 ## 技术选型理由
 

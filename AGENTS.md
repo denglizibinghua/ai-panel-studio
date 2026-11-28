@@ -197,3 +197,9 @@ specs/001-panel/
 | 编造字段 / 事件名 | 以 `shared/schemas/*.ts` 为准，不要新增字段。真缺就停下来告诉我。 |
 | 把状态和 transcript 混一起 | 状态走 `agent.*` 事件族，transcript 走 `turn.*`，两者不得共用 payload。 |
 | 开始写 README / 加注释大礼包 | 停。文档是 S11 的事，现在只交代码和测试。 |
+
+## 11. Docker 交付与发布
+
+- 用户安装与源码构建步骤见 `docs/DOCKER.md`，容器架构见 `ARCHITECTURE.md`，最近验证记录见 `PROGRESS.md`。
+- 源码验证运行 `pnpm check`、`pnpm -C web build`、`pnpm e2e`。验证 Docker 时使用独立 Compose 项目名与测试端口，运行 `docker compose -f compose.yaml -f compose.build.yaml build` 和 `docker compose up -d --wait`，再检查 Web 端口上的 `/health` 和 `/api/discussions`。
+- 可将 `PANEL_E2E_BASE_URL` 指向已启用模拟模型并写入样例数据的 Docker 实例，再运行 `pnpm e2e` 走发布入口。版本标签 `vX.Y.Z` 触发 `.github/workflows/release.yml`，两个平台的安装包验证通过后发布。
