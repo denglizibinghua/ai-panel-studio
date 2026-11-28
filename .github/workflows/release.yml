@@ -4,12 +4,21 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: docker-release-${{ github.ref }}
+  group: docker-release-${{ inputs.tag || github.ref_name }}
+
+env:
+  AI_PANEL_VERSION: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   bundle:
@@ -25,11 +34,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
-      AI_PANEL_VERSION: ${{ github.ref_name }}
       COMPOSE_PROJECT_NAME: ai-panel-release-test
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: refs/tags/${{ env.AI_PANEL_VERSION }}
           persist-credentials: false
       - name: Build Docker images
         run: docker compose -f compose.yaml -f compose.build.yaml build
@@ -85,9 +94,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
           cd release
+          tag=$AI_PANEL_VERSION
           sha256sum *.zip > SHA256SUMS.txt
           cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
           下载对应平台的 Docker 安装包。Intel / AMD 选 `linux-amd64`，Apple Silicon / ARM64 选 `linux-arm64`。
@@ -96,5 +105,5 @@ jobs:
 
           运行 `docker compose up -d --wait` 后打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)。安装包内的 `README.md` 有完整步骤。
           EOF
-          gh release create "$TAG" --verify-tag --draft --title "AI Panel Studio $TAG" --notes-file "$RUNNER_TEMP/release-notes.md" ./*.zip SHA256SUMS.txt
-          gh release edit "$TAG" --draft=false
+          gh release create "$tag" --verify-tag --draft --title "AI Panel Studio $tag" --notes-file "$RUNNER_TEMP/release-notes.md" ./*.zip SHA256SUMS.txt
+          gh release edit "$tag" --draft=false

@@ -44,3 +44,5 @@ docker compose up -d --wait
 ```
 
 构建完成后同样打开 `http://127.0.0.1:8080`。维护者向 GitHub 推送 `vX.Y.Z` 标签后，Actions 会分别构建、启动并验证两种平台的安装包。两种平台都通过后才会发布 Release，并附上 `SHA256SUMS.txt`。
+
+如果标签已经在 GitHub 上且没有自动触发，可在仓库 **Actions → Docker Release → Run workflow** 输入该标签，手动执行同一套验证和发布流程。
